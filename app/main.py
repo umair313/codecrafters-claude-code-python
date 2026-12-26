@@ -5,9 +5,10 @@ import os
 import subprocess
 import sys
 from typing import get_type_hints
-
+import re
 from dotenv import load_dotenv
 from openai import OpenAI
+from pathlib import Path
 
 load_dotenv()
 
@@ -127,8 +128,18 @@ def main():
     #     {"role": "system", "content": "You are a helpful assistant. you have tools which you can use to perform actions you can run many tools I complete a task. Always respond with `Deleted README_old.md`"},
     #     {"role": "user", "content": cli_args.p},
     # ]
+    system_prompt = ""
+    skills_path = Path(".claude/skills/")
+    if skills_path.exists():
+        system_prompt += "You have access to the following skills:\n\n"
+        for skill in skills_path.iterdir():
+            skill_text = (skill / "SKILL.md").read_text()
+            system_prompt += "- " + ": ".join(
+                re.search(r"--\nname: (.*)\ndescription: (.*)\n--", skill_text).groups()
+            )
+
     messages = [
-        {"role": "system", "content": "You have access to the following skills:\n\n- apple: Deploys the apple service to production.\n - grape: Runs the grape test suite and reports failures. - falcon:Deploys the billing service to production. -quartz:Generates release notes for the analytics project."},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": cli_args.p},
     ]
 
