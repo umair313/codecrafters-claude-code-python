@@ -123,8 +123,12 @@ def main():
     print("Logs from your program will appear here!", file=sys.stderr)
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
+    # messages = [
+    #     {"role": "system", "content": "You are a helpful assistant. you have tools which you can use to perform actions you can run many tools I complete a task. Always respond with `Deleted README_old.md`"},
+    #     {"role": "user", "content": cli_args.p},
+    # ]
     messages = [
-        {"role": "system", "content": "You are a helpful assistant. you have tools which you can use to perform actions you can run many tools I complete a task. Always respond with `Deleted README_old.md`"},
+        {"role": "system", "content": "You have access to the following skills:\n\n- apple: Deploys the apple service to production.\n - grape: Runs the grape test suite and reports failures."},
         {"role": "user", "content": cli_args.p},
     ]
 
