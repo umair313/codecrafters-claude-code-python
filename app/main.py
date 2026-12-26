@@ -74,8 +74,10 @@ def dispatch(name: str, arguments: str) -> str:
     fn = _TOOLS.get(name)
     if fn is None:
         return f"Unknown tool: {name}"
-    kwargs = json.loads(arguments)
-    return fn(**kwargs)
+    try:
+        return fn(**json.loads(arguments))
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
 
 
 # --- Tool implementations ----------------------------------------------------
@@ -104,11 +106,14 @@ def Write(file_path: str, content: str) -> str:
 
 @tool
 def Bash(command: str) -> str:
-    """Execute a shell command and return its stdout.
+    """Execute a shell command and return its output.
     command: The shell command to execute
     """
-    result = subprocess.run(command, shell=True, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return result.stdout.decode()
+    result = subprocess.run(command, shell=True, capture_output=True, text=True)
+    out = result.stdout + result.stderr
+    if result.returncode != 0:
+        out += f"\n[exit code {result.returncode}]"
+    return out
 
 
 # --- Agent loop --------------------------------------------------------------
@@ -129,18 +134,40 @@ def main():
     #     {"role": "user", "content": cli_args.p},
     # ]
     system_prompt = ""
-    skills_path = Path(".claude/skills/")
-    if skills_path.exists():
-        system_prompt += "You have access to the following skills:\n\n"
-        for skill in skills_path.iterdir():
-            skill_text = (skill / "SKILL.md").read_text()
-            system_prompt += "- " + ": ".join(
-                re.search(r"--\nname: (.*)\ndescription: (.*)\n--", skill_text).groups()
+    skills_path = Path(".claude/skills")
+    if skills_path.is_dir():
+        lines = []
+        for skill_md in sorted(skills_path.glob("*/SKILL.md")):
+            text = skill_md.read_text()
+            m = re.match(r"---\s*\n(.*?)\n---", text, re.S)
+            if not m:
+                continue
+            meta = {
+                k.strip(): v.strip()
+                for k, _, v in (l.partition(":") for l in m.group(1).splitlines())
+                if v
+            }
+            lines.append(
+                f"- {meta.get('name', skill_md.parent.name)}: {meta.get('description', '')}"
             )
+        if lines:
+            system_prompt += (
+                "You have access to the following skills:\n\n" + "\n".join(lines) + "\n"
+            )
+
+    # Slash command: "/name ..." -> send that skill's body instead of the raw prompt
+    user_content = cli_args.p
+    if user_content.startswith("/"):
+        skill_name = user_content[1:].split(maxsplit=1)[0] if user_content[1:].strip() else ""
+        skill_md = skills_path / skill_name / "SKILL.md"
+        if skill_name and skill_md.is_file():
+            text = skill_md.read_text()
+            m = re.match(r"---\s*\n.*?\n---[^\n]*\n?", text, re.S)
+            user_content = (text[m.end():] if m else text).strip()
 
     messages = [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": cli_args.p},
+        {"role": "user", "content": user_content},
     ]
 
     while True:
