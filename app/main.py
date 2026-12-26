@@ -128,7 +128,7 @@ def main():
     #     {"role": "user", "content": cli_args.p},
     # ]
     messages = [
-        {"role": "system", "content": "You have access to the following skills:\n\n- apple: Deploys the apple service to production.\n - grape: Runs the grape test suite and reports failures."},
+        {"role": "system", "content": "You have access to the following skills:\n\n- apple: Deploys the apple service to production.\n - grape: Runs the grape test suite and reports failures. - falcon:Deploys the billing service to production. -quartz:Generates release notes for the analytics project."},
         {"role": "user", "content": cli_args.p},
     ]
 
